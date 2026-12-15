@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  BANNED
+}
+
+enum CreditAction {
+  AI_CHAT
+  WORKFLOW_RUN
+  SCHEDULE_RUN
+  DAILY_CHECKIN
+}
+
+enum LedgerType {
+  CHECKIN
+  PURCHASE
+  CONSUME
+  ADMIN_ADJUST
+  REFUND
+}
+
+enum PaymentMethod {
+  WECHAT
+  ALIPAY
+  STRIPE
+  MANUAL
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+  REFUNDED
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  nickname      String
+  role          UserRole       @default(USER)
+  status        UserStatus     @default(ACTIVE)
+  credits       Int            @default(100)
+  lastCheckInAt DateTime?
+  apiToken      String         @unique @default(cuid())
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  ledgers       CreditLedger[]
+  orders        Order[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model CreditRule {
+  id          String       @id @default(cuid())
+  action      CreditAction @unique
+  name        String
+  cost        Int          // Positive integer: credits deducted per action, or credits granted for DAILY_CHECKIN
+  description String       @default("")
+  enabled     Boolean      @default(true)
+  updatedAt   DateTime     @updatedAt
+}
+
+model CreditLedger {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         LedgerType
+  amount       Int        // Positive for credits added, negative for credits deducted
+  balanceAfter Int
+  action       String?
+  refId        String?
+  remark       String     @default("")
+  createdAt    DateTime   @default(now())
+
+  @@index([userId, createdAt])
+  @@index([type, createdAt])
+}
+
+model CreditPackage {
+  id           String   @id @default(cuid())
+  name         String
+  credits      Int
+  bonusCredits Int      @default(0)
+  priceCents   Int      // Price in CNY cents (e.g. 990 = ¥9.90)
+  badge        String   @default("")
+  sortOrder    Int      @default(0)
+  enabled      Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  orders       Order[]
+}
+
+model Order {
+  id            String        @id @default(cuid())
+  orderNo       String        @unique
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  packageId     String
+  package       CreditPackage @relation(fields: [packageId], references: [id])
+  credits       Int
+  amountCents   Int
+  paymentMethod PaymentMethod @default(WECHAT)
+  status        OrderStatus   @default(PENDING)
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model ModelConfig {
+  id         String   @id @default(cuid())
+  name       String
+  provider   String   // openai | anthropic | gemini | deepseek | qwen | zhipu | moonshot | siliconflow | openai-compatible
+  modelId    String
+  baseUrl    String   @default("")
+  apiKey     String   @default("")
+  creditCost Int      @default(5)
+  enabled    Boolean  @default(true)
+  isDefault  Boolean  @default(false)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([enabled, sortOrder])
+}
