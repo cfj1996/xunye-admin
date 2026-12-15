@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { requireAdmin } from '@/lib/admin-auth';
 import { prisma } from '@/lib/prisma';
 
 const patchPackageSchema = z.object({
@@ -13,6 +14,9 @@ const patchPackageSchema = z.object({
 });
 
 export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
   const { id } = await context.params;
   const parsed = patchPackageSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -22,7 +26,10 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
   return NextResponse.json({ package: pkg });
 }
 
-export async function DELETE(_req: Request, context: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
   const { id } = await context.params;
   await prisma.creditPackage.delete({ where: { id } });
   return NextResponse.json({ ok: true });

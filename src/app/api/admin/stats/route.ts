@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import { OrderStatus } from '@prisma/client';
+import { requireAdmin } from '@/lib/admin-auth';
 import { prisma } from '@/lib/prisma';
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
   try {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);

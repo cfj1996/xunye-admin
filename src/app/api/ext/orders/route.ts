@@ -4,12 +4,40 @@ import { z } from 'zod';
 import { authenticateExtUser } from '@/lib/ext-auth';
 import { generateOrderNo } from '@/lib/format';
 import { prisma } from '@/lib/prisma';
+import { getAppSettings } from '@/lib/settings';
 
 const createOrderSchema = z.object({
   packageId: z.string().min(1),
   paymentMethod: z.enum(['WECHAT', 'ALIPAY', 'STRIPE']).default('WECHAT'),
-  instantConfirm: z.boolean().default(false),
+  instantConfirm: z.boolean().optional(),
 });
+
+export async function GET(req: Request) {
+  const auth = await authenticateExtUser(req);
+  if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+
+  const orders = await prisma.order.findMany({
+    where: { userId: auth.user.id },
+    orderBy: { createdAt: 'desc' },
+    take: 30,
+    include: { package: { select: { name: true } } },
+  });
+
+  return NextResponse.json({
+    orders: orders.map(o => ({
+      id: o.id,
+      orderNo: o.orderNo,
+      packageId: o.packageId,
+      packageName: o.package.name,
+      credits: o.credits,
+      amountCents: o.amountCents,
+      paymentMethod: o.paymentMethod,
+      status: o.status,
+      paidAt: o.paidAt,
+      createdAt: o.createdAt,
+    })),
+  });
+}
 
 export async function POST(req: Request) {
   const auth = await authenticateExtUser(req);
@@ -25,6 +53,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: '套餐不存在或已下架' }, { status: 404 });
   }
 
+  const settings = await getAppSettings();
+  const shouldInstantConfirm = settings.allowInstantPayment && parsed.data.instantConfirm !== false;
+
   const totalCredits = pkg.credits + pkg.bonusCredits;
   const orderNo = generateOrderNo();
 
@@ -37,13 +68,13 @@ export async function POST(req: Request) {
         credits: totalCredits,
         amountCents: pkg.priceCents,
         paymentMethod: parsed.data.paymentMethod as PaymentMethod,
-        status: parsed.data.instantConfirm ? OrderStatus.PAID : OrderStatus.PENDING,
-        paidAt: parsed.data.instantConfirm ? new Date() : null,
+        status: shouldInstantConfirm ? OrderStatus.PAID : OrderStatus.PENDING,
+        paidAt: shouldInstantConfirm ? new Date() : null,
       },
     });
 
     let credits = auth.user.credits;
-    if (parsed.data.instantConfirm) {
+    if (shouldInstantConfirm) {
       const updated = await tx.user.update({
         where: { id: auth.user.id },
         data: { credits: { increment: totalCredits } },
@@ -61,7 +92,22 @@ export async function POST(req: Request) {
       });
     }
 
-    return { order, credits };
+    return {
+      order: {
+        id: order.id,
+        orderNo: order.orderNo,
+        packageId: order.packageId,
+        packageName: pkg.name,
+        credits: order.credits,
+        amountCents: order.amountCents,
+        paymentMethod: order.paymentMethod,
+        status: order.status,
+        paidAt: order.paidAt,
+        createdAt: order.createdAt,
+      },
+      credits,
+      instantConfirmed: shouldInstantConfirm,
+    };
   });
 
   return NextResponse.json(result, { status: 201 });

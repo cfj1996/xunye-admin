@@ -49,6 +49,10 @@ enum OrderStatus {
 model User {
   id            String         @id @default(cuid())
   email         String         @unique
+  username      String?        @unique
+  passwordHash  String?
+  googleId      String?        @unique
+  avatarUrl     String?
   nickname      String
   role          UserRole       @default(USER)
   status        UserStatus     @default(ACTIVE)
@@ -64,6 +68,12 @@ model User {
   @@index([createdAt])
 }
 
+model SystemSetting {
+  key       String   @id
+  value     String   @default("")
+  updatedAt DateTime @updatedAt
+}
+
 model CreditRule {
   id          String       @id @default(cuid())
   action      CreditAction @unique
@@ -75,19 +85,25 @@ model CreditRule {
 }
 
 model CreditLedger {
-  id           String     @id @default(cuid())
-  userId       String
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type         LedgerType
-  amount       Int        // Positive for credits added, negative for credits deducted
-  balanceAfter Int
-  action       String?
-  refId        String?
-  remark       String     @default("")
-  createdAt    DateTime   @default(now())
+  id            String     @id @default(cuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          LedgerType
+  amount        Int        // Positive for credits added, negative for credits deducted
+  balanceAfter  Int
+  action        String?
+  modelConfigId String?
+  modelName     String?
+  modelId       String?
+  provider      String?
+  refId         String?
+  remark        String     @default("")
+  createdAt     DateTime   @default(now())
 
   @@index([userId, createdAt])
   @@index([type, createdAt])
+  @@index([modelConfigId, createdAt])
+  @@index([modelId, createdAt])
 }
 
 model CreditPackage {

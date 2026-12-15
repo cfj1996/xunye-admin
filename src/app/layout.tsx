@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Sidebar } from '@/components/Sidebar';
+import { AdminShell } from '@/components/AdminShell';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -11,10 +11,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="zh-CN">
       <body className="min-h-screen antialiased">
-        <div className="flex min-h-screen">
-          <Sidebar />
-          <main className="min-w-0 flex-1 overflow-y-auto p-6 lg:p-8">{children}</main>
-        </div>
+        <AdminShell>{children}</AdminShell>
       </body>
     </html>
   );

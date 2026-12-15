@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Plus, Search } from 'lucide-react';
 
 interface UserRow {
@@ -22,6 +23,7 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState('');
   const [nickname, setNickname] = useState('');
+  const [password, setPassword] = useState('');
   const [credits, setCredits] = useState('100');
   const [adjustTarget, setAdjustTarget] = useState<UserRow | null>(null);
   const [delta, setDelta] = useState('100');
@@ -48,11 +50,17 @@ export default function UsersPage() {
     const res = await fetch('/api/admin/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.trim(), nickname: nickname.trim(), credits: Number(credits) || 0 }),
+      body: JSON.stringify({
+        email: email.trim(),
+        nickname: nickname.trim(),
+        ...(password.trim().length >= 6 ? { password: password.trim() } : {}),
+        credits: Number(credits) || 0,
+      }),
     });
     if (res.ok) {
       setEmail('');
       setNickname('');
+      setPassword('');
       setCredits('100');
       void load(query);
     }
@@ -109,6 +117,17 @@ export default function UsersPage() {
             value={nickname}
             onChange={e => setNickname(e.target.value)}
             placeholder="输入昵称"
+            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+          />
+        </div>
+        <div className="min-w-36 flex-1">
+          <label className="block text-xs font-medium text-slate-600">登录密码（可选）</label>
+          <input
+            type="password"
+            minLength={6}
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            placeholder="至少 6 位"
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
           />
         </div>
@@ -200,6 +219,11 @@ export default function UsersPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex gap-2">
+                        <Link
+                          href={`/credits?tab=users&userId=${encodeURIComponent(user.id)}`}
+                          className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100">
+                          积分流水
+                        </Link>
                         <button
                           type="button"
                           onClick={() => {

@@ -1,8 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Coins, Cpu, LayoutDashboard, ShoppingBag, Users } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { Coins, Cpu, LayoutDashboard, LogOut, Settings, ShoppingBag, Users } from 'lucide-react';
+
+export interface AdminUserInfo {
+  id: string;
+  username: string | null;
+  email: string;
+  nickname: string;
+}
 
 const NAV = [
   { href: '/', label: '数据概览', icon: LayoutDashboard },
@@ -10,10 +17,19 @@ const NAV = [
   { href: '/credits', label: '积分管理', icon: Coins },
   { href: '/orders', label: '订单与套餐', icon: ShoppingBag },
   { href: '/models', label: '模型管理', icon: Cpu },
+  { href: '/settings', label: '系统设置', icon: Settings },
 ];
 
-export function Sidebar() {
+export function Sidebar({ admin }: { admin: AdminUserInfo }) {
   const pathname = usePathname();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    await fetch('/api/admin/auth/logout', { method: 'POST' });
+    router.replace('/login');
+    router.refresh();
+  };
+
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white">
       <div className="flex items-center gap-2.5 border-b border-slate-200 px-5 py-4">
@@ -42,8 +58,20 @@ export function Sidebar() {
           );
         })}
       </nav>
-      <div className="border-t border-slate-200 px-4 py-3 text-xs text-slate-400">
-        Next.js · Prisma · PostgreSQL
+      <div className="border-t border-slate-200 p-3">
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2">
+          <div className="min-w-0">
+            <div className="truncate text-xs font-semibold text-slate-800">{admin.nickname}</div>
+            <div className="truncate text-[11px] text-slate-500">{admin.username || admin.email}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            title="退出登录"
+            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-900">
+            <LogOut className="size-4" />
+          </button>
+        </div>
       </div>
     </aside>
   );

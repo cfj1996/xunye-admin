@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { LedgerType, OrderStatus } from '@prisma/client';
 import { z } from 'zod';
+import { requireAdmin } from '@/lib/admin-auth';
 import { prisma } from '@/lib/prisma';
 
 const patchOrderSchema = z.object({
@@ -8,6 +9,9 @@ const patchOrderSchema = z.object({
 });
 
 export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
   const { id } = await context.params;
   const parsed = patchOrderSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

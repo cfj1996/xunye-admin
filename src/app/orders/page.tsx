@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { formatCny } from '@/lib/format';
 
 interface OrderRow {
@@ -33,6 +33,13 @@ const STATUS_BADGE: Record<string, string> = {
   REFUNDED: 'bg-rose-50 text-rose-700',
 };
 
+const STATUS_LABEL: Record<string, string> = {
+  PENDING: '待支付',
+  PAID: '已支付',
+  CANCELLED: '已取消',
+  REFUNDED: '已退款',
+};
+
 export default function OrdersPage() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [packages, setPackages] = useState<PackageRow[]>([]);
@@ -40,6 +47,7 @@ export default function OrdersPage() {
   const [pkgCredits, setPkgCredits] = useState('500');
   const [pkgBonus, setPkgBonus] = useState('50');
   const [pkgPriceYuan, setPkgPriceYuan] = useState('19.9');
+  const [pkgBadge, setPkgBadge] = useState('');
 
   const load = useCallback(async () => {
     const [oRes, pRes] = await Promise.all([fetch('/api/admin/orders'), fetch('/api/admin/packages')]);
@@ -72,9 +80,11 @@ export default function OrdersPage() {
         credits: Number(pkgCredits) || 100,
         bonusCredits: Number(pkgBonus) || 0,
         priceCents: Math.round((Number(pkgPriceYuan) || 9.9) * 100),
+        badge: pkgBadge.trim(),
       }),
     });
     setPkgName('');
+    setPkgBadge('');
     void load();
   };
 
@@ -84,6 +94,16 @@ export default function OrdersPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled: !pkg.enabled }),
     });
+    void load();
+  };
+
+  const deletePackage = async (id: string) => {
+    if (!window.confirm('确认删除该套餐？已有订单关联的套餐建议改用下架。')) return;
+    const res = await fetch(`/api/admin/packages/${id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      window.alert('删除失败，该套餐可能已被历史订单引用，请改为下架。');
+      return;
+    }
     void load();
   };
 
@@ -111,45 +131,53 @@ export default function OrdersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {orders.map(order => (
-                <tr key={order.id}>
-                  <td className="px-4 py-3 font-mono text-xs">{order.orderNo}</td>
-                  <td className="px-4 py-3">
-                    <div className="font-medium">{order.user.nickname}</div>
-                    <div className="text-xs text-slate-500">{order.user.email}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div>{order.package.name}</div>
-                    <div className="text-xs text-blue-600">+{order.credits} 积分</div>
-                  </td>
-                  <td className="px-4 py-3 font-semibold">{formatCny(order.amountCents)}</td>
-                  <td className="px-4 py-3">
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_BADGE[order.status]}`}>
-                      {order.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="inline-flex gap-2">
-                      {order.status === 'PENDING' ? (
-                        <button
-                          type="button"
-                          onClick={() => void updateOrderStatus(order.id, 'PAID')}
-                          className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700">
-                          确认收款并发积分
-                        </button>
-                      ) : null}
-                      {order.status === 'PAID' ? (
-                        <button
-                          type="button"
-                          onClick={() => void updateOrderStatus(order.id, 'REFUNDED')}
-                          className="rounded-md border border-rose-300 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50">
-                          退款
-                        </button>
-                      ) : null}
-                    </div>
+              {orders.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
+                    暂无充值订单
                   </td>
                 </tr>
-              ))}
+              ) : (
+                orders.map(order => (
+                  <tr key={order.id}>
+                    <td className="px-4 py-3 font-mono text-xs">{order.orderNo}</td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium">{order.user.nickname}</div>
+                      <div className="text-xs text-slate-500">{order.user.email}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div>{order.package.name}</div>
+                      <div className="text-xs text-blue-600">+{order.credits} 积分</div>
+                    </td>
+                    <td className="px-4 py-3 font-semibold">{formatCny(order.amountCents)}</td>
+                    <td className="px-4 py-3">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_BADGE[order.status]}`}>
+                        {STATUS_LABEL[order.status] ?? order.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex gap-2">
+                        {order.status === 'PENDING' ? (
+                          <button
+                            type="button"
+                            onClick={() => void updateOrderStatus(order.id, 'PAID')}
+                            className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700">
+                            确认收款并发积分
+                          </button>
+                        ) : null}
+                        {order.status === 'PAID' ? (
+                          <button
+                            type="button"
+                            onClick={() => void updateOrderStatus(order.id, 'REFUNDED')}
+                            className="rounded-md border border-rose-300 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50">
+                            退款
+                          </button>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -199,6 +227,15 @@ export default function OrdersPage() {
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
             />
           </div>
+          <div className="w-32">
+            <label className="block text-xs text-slate-600">角标（可选）</label>
+            <input
+              value={pkgBadge}
+              onChange={e => setPkgBadge(e.target.value)}
+              placeholder="例如：热门"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+            />
+          </div>
           <button
             type="submit"
             className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
@@ -207,26 +244,39 @@ export default function OrdersPage() {
           </button>
         </form>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {packages.map(pkg => (
-            <div key={pkg.id} className="rounded-xl border border-slate-200 p-4">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-900">{pkg.name}</span>
-                <span className="text-xs text-slate-500">{pkg.enabled ? '上架中' : '已下架'}</span>
+        {packages.length === 0 ? (
+          <p className="py-4 text-center text-sm text-slate-400">暂无套餐，请在上方添加供扩展用户购买的积分套餐</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {packages.map(pkg => (
+              <div key={pkg.id} className="rounded-xl border border-slate-200 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900">{pkg.name}</span>
+                  <span className="text-xs text-slate-500">{pkg.enabled ? '上架中' : '已下架'}</span>
+                </div>
+                <div className="mt-2 text-xl font-bold text-blue-700">{formatCny(pkg.priceCents)}</div>
+                <div className="mt-1 text-xs text-slate-600">
+                  {pkg.credits} 积分 {pkg.bonusCredits > 0 ? `+ 赠 ${pkg.bonusCredits}` : ''}
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void togglePackage(pkg)}
+                    className="flex-1 rounded-lg border border-slate-300 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                    {pkg.enabled ? '下架' : '重新上架'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void deletePackage(pkg.id)}
+                    title="删除套餐"
+                    className="rounded-lg border border-slate-200 px-2 py-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600">
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
               </div>
-              <div className="mt-2 text-xl font-bold text-blue-700">{formatCny(pkg.priceCents)}</div>
-              <div className="mt-1 text-xs text-slate-600">
-                {pkg.credits} 积分 {pkg.bonusCredits > 0 ? `+ 赠 ${pkg.bonusCredits}` : ''}
-              </div>
-              <button
-                type="button"
-                onClick={() => void togglePackage(pkg)}
-                className="mt-3 w-full rounded-lg border border-slate-300 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                {pkg.enabled ? '下架' : '重新上架'}
-              </button>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

@@ -1,9 +1,10 @@
-import { PrismaClient, CreditAction, LedgerType, OrderStatus, PaymentMethod, UserRole } from '@prisma/client';
+import { PrismaClient, CreditAction, UserRole, UserStatus } from '@prisma/client';
+import { generateApiToken, hashPassword } from '../src/lib/password';
 
 const prisma = new PrismaClient();
 
 async function main() {
-  // 1. Default credit rules
+  // 1. Base credit rules (system configuration; no demo/test records)
   const rules = [
     {
       action: CreditAction.AI_CHAT,
@@ -39,129 +40,39 @@ async function main() {
     });
   }
 
-  // 2. Default credit packages
-  const packages = [
-    { id: 'pkg_starter', name: '尝鲜体验包', credits: 200, bonusCredits: 20, priceCents: 990, badge: '新人推荐', sortOrder: 1 },
-    { id: 'pkg_standard', name: '日常效率包', credits: 800, bonusCredits: 120, priceCents: 2990, badge: '最受欢迎', sortOrder: 2 },
-    { id: 'pkg_pro', name: '专业运营包', credits: 3000, bonusCredits: 600, priceCents: 9900, badge: '超值 8 折', sortOrder: 3 },
-    { id: 'pkg_team', name: '团队尊享包', credits: 10000, bonusCredits: 2500, priceCents: 29900, badge: '高性价比', sortOrder: 4 },
-  ];
-
-  for (const pkg of packages) {
-    await prisma.creditPackage.upsert({
-      where: { id: pkg.id },
-      update: {},
-      create: pkg,
-    });
-  }
-
-  // 3. Default users
-  await prisma.user.upsert({
-    where: { email: 'admin@xunye.flow' },
-    update: {},
-    create: {
-      email: 'admin@xunye.flow',
-      nickname: '系统管理员',
-      role: UserRole.ADMIN,
-      credits: 99999,
-      apiToken: 'xy_admin_demo_token',
+  // 2. Default administrator account: admin / 123456
+  const existingAdmin = await prisma.user.findFirst({
+    where: {
+      OR: [{ username: 'admin' }, { email: 'admin@xunye.local' }],
     },
   });
 
-  const demoUser = await prisma.user.upsert({
-    where: { email: 'demo@xunye.flow' },
-    update: {},
-    create: {
-      email: 'demo@xunye.flow',
-      nickname: '循页体验用户',
-      role: UserRole.USER,
-      credits: 120,
-      apiToken: 'xy_demo_user_token',
-    },
-  });
-
-  // Seed one sample paid order & ledger if empty
-  const existingOrders = await prisma.order.count();
-  if (existingOrders === 0) {
-    await prisma.order.create({
+  if (!existingAdmin) {
+    await prisma.user.create({
       data: {
-        orderNo: 'XY202612150001',
-        userId: demoUser.id,
-        packageId: 'pkg_starter',
-        credits: 220,
-        amountCents: 990,
-        paymentMethod: PaymentMethod.WECHAT,
-        status: OrderStatus.PAID,
-        paidAt: new Date(),
+        username: 'admin',
+        email: 'admin@xunye.local',
+        passwordHash: hashPassword('123456'),
+        nickname: '系统管理员',
+        role: UserRole.ADMIN,
+        status: UserStatus.ACTIVE,
+        credits: 0,
+        apiToken: generateApiToken(),
       },
     });
-    await prisma.creditLedger.createMany({
-      data: [
-        {
-          userId: demoUser.id,
-          type: LedgerType.CHECKIN,
-          amount: 20,
-          balanceAfter: 120,
-          action: 'DAILY_CHECKIN',
-          remark: '每日签到领取免费积分',
-        },
-      ],
+  } else if (!existingAdmin.passwordHash || existingAdmin.username !== 'admin' || existingAdmin.role !== UserRole.ADMIN) {
+    await prisma.user.update({
+      where: { id: existingAdmin.id },
+      data: {
+        username: 'admin',
+        role: UserRole.ADMIN,
+        status: UserStatus.ACTIVE,
+        ...(!existingAdmin.passwordHash ? { passwordHash: hashPassword('123456') } : {}),
+      },
     });
   }
 
-  // 4. Default models
-  const models = [
-    {
-      id: 'mdl_deepseek',
-      name: 'DeepSeek Chat',
-      provider: 'deepseek',
-      modelId: 'deepseek-chat',
-      baseUrl: 'https://api.deepseek.com/v1',
-      creditCost: 3,
-      isDefault: true,
-      sortOrder: 1,
-    },
-    {
-      id: 'mdl_qwen',
-      name: '通义千问 Qwen-Plus',
-      provider: 'qwen',
-      modelId: 'qwen-plus',
-      baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-      creditCost: 4,
-      isDefault: false,
-      sortOrder: 2,
-    },
-    {
-      id: 'mdl_gpt4o',
-      name: 'OpenAI GPT-4o',
-      provider: 'openai',
-      modelId: 'gpt-4o',
-      baseUrl: '',
-      creditCost: 8,
-      isDefault: false,
-      sortOrder: 3,
-    },
-    {
-      id: 'mdl_claude',
-      name: 'Claude Sonnet',
-      provider: 'anthropic',
-      modelId: 'claude-sonnet-4-20250514',
-      baseUrl: '',
-      creditCost: 10,
-      isDefault: false,
-      sortOrder: 4,
-    },
-  ];
-
-  for (const model of models) {
-    await prisma.modelConfig.upsert({
-      where: { id: model.id },
-      update: {},
-      create: model,
-    });
-  }
-
-  console.log('Seed completed successfully.');
+  console.log('Seed completed: default admin (admin / 123456) and base credit rules initialized.');
 }
 
 main()

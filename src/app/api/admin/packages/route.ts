@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { requireAdmin } from '@/lib/admin-auth';
 import { prisma } from '@/lib/prisma';
 
 const packageSchema = z.object({
@@ -12,12 +13,18 @@ const packageSchema = z.object({
   enabled: z.boolean().default(true),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
   const packages = await prisma.creditPackage.findMany({ orderBy: [{ sortOrder: 'asc' }, { priceCents: 'asc' }] });
   return NextResponse.json({ packages });
 }
 
 export async function POST(req: Request) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
   const parsed = packageSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: '套餐参数不正确' }, { status: 400 });

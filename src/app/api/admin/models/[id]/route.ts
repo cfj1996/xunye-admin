@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { requireAdmin } from '@/lib/admin-auth';
 import { maskApiKey } from '@/lib/format';
 import { prisma } from '@/lib/prisma';
 
@@ -16,6 +17,9 @@ const patchModelSchema = z.object({
 });
 
 export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
   const { id } = await context.params;
   const parsed = patchModelSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
@@ -42,7 +46,10 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
   });
 }
 
-export async function DELETE(_req: Request, context: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
   const { id } = await context.params;
   await prisma.modelConfig.delete({ where: { id } });
   return NextResponse.json({ ok: true });

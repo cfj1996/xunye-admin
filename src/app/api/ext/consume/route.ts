@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma';
 const consumeSchema = z.object({
   action: z.enum(['AI_CHAT', 'WORKFLOW_RUN', 'SCHEDULE_RUN']),
   modelId: z.string().optional(),
+  modelConfigId: z.string().optional(),
   refId: z.string().max(100).optional(),
   remark: z.string().max(200).optional(),
 });
@@ -23,11 +24,20 @@ export async function POST(req: Request) {
   const rule = await prisma.creditRule.findUnique({ where: { action: parsed.data.action as CreditAction } });
   let cost = rule?.enabled ? rule.cost : 0;
 
-  if (parsed.data.action === 'AI_CHAT' && parsed.data.modelId) {
-    const model = await prisma.modelConfig.findFirst({
-      where: { modelId: parsed.data.modelId, enabled: true },
-    });
-    if (model) cost = model.creditCost;
+  let matchedModel: { id: string; name: string; modelId: string; provider: string; creditCost: number } | null = null;
+  if (parsed.data.action === 'AI_CHAT') {
+    matchedModel = parsed.data.modelConfigId
+      ? await prisma.modelConfig.findFirst({
+          where: { id: parsed.data.modelConfigId, enabled: true },
+          select: { id: true, name: true, modelId: true, provider: true, creditCost: true },
+        })
+      : parsed.data.modelId
+        ? await prisma.modelConfig.findFirst({
+            where: { modelId: parsed.data.modelId, enabled: true },
+            select: { id: true, name: true, modelId: true, provider: true, creditCost: true },
+          })
+        : null;
+    if (matchedModel) cost = matchedModel.creditCost;
   }
 
   if (cost <= 0) {
@@ -51,8 +61,16 @@ export async function POST(req: Request) {
           amount: -cost,
           balanceAfter: updated.credits,
           action: parsed.data.action,
+          modelConfigId: matchedModel?.id ?? parsed.data.modelConfigId ?? null,
+          modelName: matchedModel?.name ?? null,
+          modelId: matchedModel?.modelId ?? parsed.data.modelId ?? null,
+          provider: matchedModel?.provider ?? null,
           refId: parsed.data.refId,
-          remark: parsed.data.remark?.trim() || `${rule?.name ?? parsed.data.action}消耗 ${cost} 积分`,
+          remark:
+            parsed.data.remark?.trim() ||
+            (matchedModel
+              ? `调用模型「${matchedModel.name}」消耗 ${cost} 积分`
+              : `${rule?.name ?? parsed.data.action}消耗 ${cost} 积分`),
         },
       });
       return { ok: true, deducted: cost, credits: updated.credits, ledger };

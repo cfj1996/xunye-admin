@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { requireAdmin } from '@/lib/admin-auth';
 import { maskApiKey } from '@/lib/format';
 import { prisma } from '@/lib/prisma';
 
@@ -15,7 +16,10 @@ const createModelSchema = z.object({
   sortOrder: z.number().int().default(0),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
   const rows = await prisma.modelConfig.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] });
   const models = rows.map(row => ({
     ...row,
@@ -26,6 +30,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
   const parsed = createModelSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: '模型参数不正确' }, { status: 400 });
