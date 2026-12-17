@@ -21,6 +21,7 @@ enum CreditAction {
   AI_CHAT
   WORKFLOW_RUN
   SCHEDULE_RUN
+  WORKFLOW_DISCOVER
   DAILY_CHECKIN
 }
 
@@ -96,6 +97,8 @@ model CreditLedger {
   modelName     String?
   modelId       String?
   provider      String?
+  inputTokens   Int?
+  outputTokens  Int?
   refId         String?
   remark        String     @default("")
   createdAt     DateTime   @default(now())
@@ -140,18 +143,21 @@ model Order {
 }
 
 model ModelConfig {
-  id         String   @id @default(cuid())
-  name       String
-  provider   String   // openai | anthropic | gemini | deepseek | qwen | zhipu | moonshot | siliconflow | openai-compatible
-  modelId    String
-  baseUrl    String   @default("")
-  apiKey     String   @default("")
-  creditCost Int      @default(5)
-  enabled    Boolean  @default(true)
-  isDefault  Boolean  @default(false)
-  sortOrder  Int      @default(0)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id               String   @id @default(cuid())
+  name             String
+  provider         String   // openai | anthropic | gemini | deepseek | qwen | zhipu | moonshot | siliconflow | openai-compatible
+  modelId          String
+  baseUrl          String   @default("")
+  apiKey           String   @default("")
+  creditCost       Int      @default(1)    // Minimum / fallback credits per request when upstream omits usage
+  inputPricePer1M  Float    @default(2.0)  // Upstream input price in CNY per 1M tokens
+  outputPricePer1M Float    @default(8.0)  // Upstream output price in CNY per 1M tokens
+  markupMultiplier Float    @default(2.0)  // Retail markup multiplier (typically 1.5 - 2.5)
+  enabled          Boolean  @default(true)
+  isDefault        Boolean  @default(false)
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@index([enabled, sortOrder])
 }

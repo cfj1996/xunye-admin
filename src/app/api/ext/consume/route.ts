@@ -5,7 +5,7 @@ import { authenticateExtUser } from '@/lib/ext-auth';
 import { prisma } from '@/lib/prisma';
 
 const consumeSchema = z.object({
-  action: z.enum(['AI_CHAT', 'WORKFLOW_RUN', 'SCHEDULE_RUN']),
+  action: z.enum(['AI_CHAT', 'WORKFLOW_RUN', 'SCHEDULE_RUN', 'WORKFLOW_DISCOVER']),
   modelId: z.string().optional(),
   modelConfigId: z.string().optional(),
   refId: z.string().max(100).optional(),

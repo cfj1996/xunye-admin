@@ -29,6 +29,9 @@ interface ModelRow {
   apiKey: string;
   hasApiKey: boolean;
   creditCost: number;
+  inputPricePer1M: number;
+  outputPricePer1M: number;
+  markupMultiplier: number;
   enabled: boolean;
   isDefault: boolean;
 }
@@ -341,6 +344,9 @@ export default function ModelsPage() {
       modelId: editing.modelId.trim(),
       baseUrl: editing.baseUrl.trim(),
       creditCost: Math.max(0, Number(editing.creditCost) || 0),
+      inputPricePer1M: Math.max(0, Number(editing.inputPricePer1M) || 0),
+      outputPricePer1M: Math.max(0, Number(editing.outputPricePer1M) || 0),
+      markupMultiplier: Math.max(0.1, Number(editing.markupMultiplier) || 2),
       ...(editApiKey.trim() ? { apiKey: editApiKey.trim() } : {}),
     });
     setEditing(null);
@@ -430,8 +436,10 @@ export default function ModelsPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                  {m.creditCost} 积分/次
+                <span
+                  className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700"
+                  title={`上游单价：输入 ¥${m.inputPricePer1M}/1M · 输出 ¥${m.outputPricePer1M}/1M · 倍率 ${m.markupMultiplier}x · 保底 ${m.creditCost} 积分`}>
+                  ¥{m.inputPricePer1M}/¥{m.outputPricePer1M} · {m.markupMultiplier}x（保底 {m.creditCost} 分）
                 </span>
                 <Link
                   href={`/credits?tab=models&modelConfigId=${encodeURIComponent(m.id)}`}
@@ -893,12 +901,47 @@ export default function ModelsPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600">单次扣积分</label>
+                <label className="block text-xs font-medium text-slate-600">保底扣积分（无 usage 时）</label>
                 <input
                   type="number"
                   min={0}
                   value={editing.creditCost}
                   onChange={e => setEditing({ ...editing, creditCost: Number(e.target.value) || 0 })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-600">输入成本（元 / 1M tokens）</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  value={editing.inputPricePer1M}
+                  onChange={e => setEditing({ ...editing, inputPricePer1M: Number(e.target.value) || 0 })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">输出成本（元 / 1M tokens）</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  value={editing.outputPricePer1M}
+                  onChange={e => setEditing({ ...editing, outputPricePer1M: Number(e.target.value) || 0 })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600">计费倍率（如 2.0x）</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={0.1}
+                  value={editing.markupMultiplier}
+                  onChange={e => setEditing({ ...editing, markupMultiplier: Number(e.target.value) || 2 })}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
