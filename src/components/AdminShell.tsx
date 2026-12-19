@@ -7,12 +7,12 @@ import { Sidebar, type AdminUserInfo } from './Sidebar';
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const isLoginPage = pathname === '/login';
+  const isPublicPage = pathname === '/login' || pathname.startsWith('/pay');
   const [admin, setAdmin] = useState<AdminUserInfo | null>(null);
-  const [checking, setChecking] = useState(!isLoginPage);
+  const [checking, setChecking] = useState(!isPublicPage);
 
   useEffect(() => {
-    if (isLoginPage) {
+    if (isPublicPage) {
       setChecking(false);
       return;
     }
@@ -42,9 +42,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [isLoginPage, pathname, router]);
+  }, [isPublicPage, pathname, router]);
 
-  if (isLoginPage) {
+  if (isPublicPage) {
     return <>{children}</>;
   }
 

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { authenticateExtUser } from '@/lib/ext-auth';
 import { isSameUtcDay } from '@/lib/format';
 import { prisma } from '@/lib/prisma';
-import { getAppSettings } from '@/lib/settings';
+import { getAppSettings, getEnabledPaymentMethods } from '@/lib/settings';
 
 export async function GET(req: Request) {
   const auth = await authenticateExtUser(req);
@@ -53,5 +53,6 @@ export async function GET(req: Request) {
       createdAt: o.createdAt,
     })),
     allowInstantPayment: settings.allowInstantPayment,
+    enabledPaymentMethods: getEnabledPaymentMethods(settings),
   });
 }

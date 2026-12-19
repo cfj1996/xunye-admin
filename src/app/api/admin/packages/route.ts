@@ -9,6 +9,7 @@ const packageSchema = z.object({
   bonusCredits: z.number().int().min(0).default(0),
   priceCents: z.number().int().min(1),
   badge: z.string().max(30).default(''),
+  creemProductId: z.string().max(120).default(''),
   sortOrder: z.number().int().default(0),
   enabled: z.boolean().default(true),
 });

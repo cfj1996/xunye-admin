@@ -10,6 +10,7 @@ interface OrderRow {
   credits: number;
   amountCents: number;
   paymentMethod: string;
+  externalTradeNo?: string;
   status: 'PENDING' | 'PAID' | 'CANCELLED' | 'REFUNDED';
   createdAt: string;
   user: { nickname: string; email: string };
@@ -23,8 +24,17 @@ interface PackageRow {
   bonusCredits: number;
   priceCents: number;
   badge: string;
+  creemProductId?: string;
   enabled: boolean;
 }
+
+const PAYMENT_LABEL: Record<string, string> = {
+  WECHAT: '微信扫码',
+  ALIPAY: '支付宝',
+  CREEM: 'Creem 海外',
+  STRIPE: 'Stripe',
+  MANUAL: '手动入账',
+};
 
 const STATUS_BADGE: Record<string, string> = {
   PENDING: 'bg-amber-50 text-amber-700',
@@ -48,6 +58,7 @@ export default function OrdersPage() {
   const [pkgBonus, setPkgBonus] = useState('50');
   const [pkgPriceYuan, setPkgPriceYuan] = useState('19.9');
   const [pkgBadge, setPkgBadge] = useState('');
+  const [pkgCreemId, setPkgCreemId] = useState('');
 
   const load = useCallback(async () => {
     const [oRes, pRes] = await Promise.all([fetch('/api/admin/orders'), fetch('/api/admin/packages')]);
@@ -81,10 +92,23 @@ export default function OrdersPage() {
         bonusCredits: Number(pkgBonus) || 0,
         priceCents: Math.round((Number(pkgPriceYuan) || 9.9) * 100),
         badge: pkgBadge.trim(),
+        creemProductId: pkgCreemId.trim(),
       }),
     });
     setPkgName('');
     setPkgBadge('');
+    setPkgCreemId('');
+    void load();
+  };
+
+  const editCreemProductId = async (pkg: PackageRow) => {
+    const next = window.prompt(`为「${pkg.name}」设置 Creem Product ID（留空清除）：`, pkg.creemProductId || '');
+    if (next === null) return;
+    await fetch(`/api/admin/packages/${pkg.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ creemProductId: next.trim() }),
+    });
     void load();
   };
 
@@ -140,7 +164,13 @@ export default function OrdersPage() {
               ) : (
                 orders.map(order => (
                   <tr key={order.id}>
-                    <td className="px-4 py-3 font-mono text-xs">{order.orderNo}</td>
+                    <td className="px-4 py-3">
+                      <div className="font-mono text-xs">{order.orderNo}</div>
+                      <div className="mt-0.5 text-[11px] text-slate-500">
+                        {PAYMENT_LABEL[order.paymentMethod] ?? order.paymentMethod}
+                        {order.externalTradeNo ? ` · ${order.externalTradeNo}` : ''}
+                      </div>
+                    </td>
                     <td className="px-4 py-3">
                       <div className="font-medium">{order.user.nickname}</div>
                       <div className="text-xs text-slate-500">{order.user.email}</div>
@@ -236,6 +266,15 @@ export default function OrdersPage() {
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
             />
           </div>
+          <div className="w-44">
+            <label className="block text-xs text-slate-600">Creem 商品 ID（海外可选）</label>
+            <input
+              value={pkgCreemId}
+              onChange={e => setPkgCreemId(e.target.value)}
+              placeholder="prod_..."
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-xs"
+            />
+          </div>
           <button
             type="submit"
             className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
@@ -258,12 +297,21 @@ export default function OrdersPage() {
                 <div className="mt-1 text-xs text-slate-600">
                   {pkg.credits} 积分 {pkg.bonusCredits > 0 ? `+ 赠 ${pkg.bonusCredits}` : ''}
                 </div>
-                <div className="mt-3 flex gap-2">
+                <div className="mt-1 truncate font-mono text-[11px] text-slate-400">
+                  Creem: {pkg.creemProductId || '未绑定'}
+                </div>
+                <div className="mt-3 flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => void togglePackage(pkg)}
                     className="flex-1 rounded-lg border border-slate-300 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
                     {pkg.enabled ? '下架' : '重新上架'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void editCreemProductId(pkg)}
+                    className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                    Creem ID
                   </button>
                   <button
                     type="button"

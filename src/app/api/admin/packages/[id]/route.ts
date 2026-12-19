@@ -9,6 +9,7 @@ const patchPackageSchema = z.object({
   bonusCredits: z.number().int().min(0).optional(),
   priceCents: z.number().int().min(1).optional(),
   badge: z.string().max(30).optional(),
+  creemProductId: z.string().max(120).optional(),
   sortOrder: z.number().int().optional(),
   enabled: z.boolean().optional(),
 });

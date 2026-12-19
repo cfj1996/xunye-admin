@@ -36,6 +36,7 @@ enum LedgerType {
 enum PaymentMethod {
   WECHAT
   ALIPAY
+  CREEM
   STRIPE
   MANUAL
 }
@@ -110,33 +111,36 @@ model CreditLedger {
 }
 
 model CreditPackage {
-  id           String   @id @default(cuid())
-  name         String
-  credits      Int
-  bonusCredits Int      @default(0)
-  priceCents   Int      // Price in CNY cents (e.g. 990 = ¥9.90)
-  badge        String   @default("")
-  sortOrder    Int      @default(0)
-  enabled      Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  orders       Order[]
+  id             String   @id @default(cuid())
+  name           String
+  credits        Int
+  bonusCredits   Int      @default(0)
+  priceCents     Int      // Price in CNY cents (e.g. 990 = ¥9.90)
+  badge          String   @default("")
+  creemProductId String   @default("")
+  sortOrder      Int      @default(0)
+  enabled        Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  orders         Order[]
 }
 
 model Order {
-  id            String        @id @default(cuid())
-  orderNo       String        @unique
-  userId        String
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  packageId     String
-  package       CreditPackage @relation(fields: [packageId], references: [id])
-  credits       Int
-  amountCents   Int
-  paymentMethod PaymentMethod @default(WECHAT)
-  status        OrderStatus   @default(PENDING)
-  paidAt        DateTime?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id              String        @id @default(cuid())
+  orderNo         String        @unique
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  packageId       String
+  package         CreditPackage @relation(fields: [packageId], references: [id])
+  credits         Int
+  amountCents     Int
+  paymentMethod   PaymentMethod @default(WECHAT)
+  status          OrderStatus   @default(PENDING)
+  externalTradeNo String        @default("")
+  checkoutUrl     String        @default("")
+  paidAt          DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
